@@ -11,11 +11,11 @@ JPG wallpaper images into numbered PNG sections.
 - Folder picker for selecting many collage images at once
 - Image preview with grid lines
 - Grid presets: 2 x 2, 3 x 2, 3 x 3, and 4 x 4
-- Optional white-border trimming for divider lines between images
+- Automatic thin white divider-border trimming between collage panels
 - Output folder picker
 - Lossless PNG output files
 - Error messages for unsupported files, invalid images, missing output folders,
-  and image dimensions that cannot be split into equal tiles
+  and images smaller than the selected grid
 
 ## Install
 
@@ -46,8 +46,8 @@ python3 main.py
 
 1. Drag a PNG/JPG image onto the preview area, or click **Browse Image**.
 2. Choose a grid size from the dropdown.
-3. Enable **Trim white borders** if the source image has white divider lines
-   between the sections.
+3. Leave **Trim divider borders** enabled to remove thin white lines between
+   collage panels, or disable it to keep exact equal-size crops.
 4. Click **Choose Output Folder**.
 5. Click **Split Image**.
 
@@ -55,7 +55,8 @@ python3 main.py
 
 1. Click **Choose Image Folder**, or drag a folder onto the app.
 2. Choose the grid size that applies to the collage images in that folder.
-3. Enable **Trim white borders** if needed.
+3. Leave **Trim divider borders** enabled if the collage images have thin white
+   divider lines between panels.
 4. Click **Choose Output Folder**.
 5. Click **Split Folder**.
 
@@ -83,12 +84,15 @@ wallpaper_02.png
 wallpaper_03.png
 ```
 
-The image width must divide evenly by the selected number of columns, and the
-image height must divide evenly by the selected number of rows. This ensures all
-saved sections are exactly equal in size.
+The image width and height do not need to divide evenly by the selected grid.
+The app calculates integer tile boundaries and puts any extra pixels into the
+final column and final row, so the untrimmed output tiles cover the full original
+image without cropping or stretching.
 
-When **Trim white borders** is enabled, each equal grid section is cropped again
-to remove near-white pixels around its outer edges before it is saved.
+When **Trim divider borders** is enabled, the app checks only the tile sides that
+touch internal grid boundaries and removes thin near-white divider pixels before
+saving. The original image is still split at full resolution, and outside edges
+of the overall image are preserved.
 
 ## Saved Settings
 

@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import json
 import tkinter as tk
+from dataclasses import dataclass
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from PIL import Image, ImageChops, ImageTk
+from PIL import Image, ImageTk
 
 try:
     from tkinterdnd2 import DND_FILES, TkinterDnD
@@ -30,6 +31,15 @@ GRID_OPTIONS = {
 }
 SUPPORTED_EXTENSIONS = {".png", ".jpg", ".jpeg"}
 WHITE_TRIM_THRESHOLD = 245
+MAX_DIVIDER_TRIM_PIXELS = 8
+
+
+@dataclass(frozen=True)
+class SavedTile:
+    """Information about a tile saved to disk."""
+
+    path: Path
+    size: tuple[int, int]
 
 
 def load_settings(settings_path: Path = SETTINGS_PATH) -> dict[str, str]:
@@ -70,25 +80,108 @@ def save_settings(
         file.write("\n")
 
 
-def trim_white_border(
+def is_near_white_band(
     image: Image.Image,
+    box: tuple[int, int, int, int],
+    threshold: int = WHITE_TRIM_THRESHOLD,
+) -> bool:
+    """Return whether a whole one-pixel band is close enough to white."""
+    if box[0] >= box[2] or box[1] >= box[3]:
+        return False
+
+    pixels = image.convert("RGB").crop(box).getdata()
+    return all(
+        red >= threshold and green >= threshold and blue >= threshold
+        for red, green, blue in pixels
+    )
+
+
+def count_near_white_edge_pixels(
+    image: Image.Image,
+    side: str,
+    max_pixels: int = MAX_DIVIDER_TRIM_PIXELS,
+    threshold: int = WHITE_TRIM_THRESHOLD,
+) -> int:
+    """Count a thin near-white run from one tile edge."""
+    width, height = image.size
+    limit = min(max_pixels, width - 1 if side in {"left", "right"} else height - 1)
+    count = 0
+
+    for offset in range(limit):
+        if side == "left":
+            box = (offset, 0, offset + 1, height)
+        elif side == "right":
+            box = (width - offset - 1, 0, width - offset, height)
+        elif side == "top":
+            box = (0, offset, width, offset + 1)
+        elif side == "bottom":
+            box = (0, height - offset - 1, width, height - offset)
+        else:
+            raise ValueError(f"Unsupported side: {side}")
+
+        if not is_near_white_band(image, box, threshold):
+            break
+        count += 1
+
+    return count
+
+
+def trim_divider_borders(
+    image: Image.Image,
+    trim_left: bool,
+    trim_top: bool,
+    trim_right: bool,
+    trim_bottom: bool,
+    max_pixels: int = MAX_DIVIDER_TRIM_PIXELS,
     threshold: int = WHITE_TRIM_THRESHOLD,
 ) -> Image.Image:
-    """Remove near-white pixels from the outside edges of an image tile."""
-    rgb_image = image.convert("RGB")
-    white_background = Image.new("RGB", rgb_image.size, "white")
-    difference = ImageChops.difference(rgb_image, white_background)
-
-    # Convert differences to a mask where non-white pixels define the crop box.
-    mask = difference.convert("L").point(
-        lambda pixel: 255 if pixel > 255 - threshold else 0
+    """Trim near-white pixels only on tile sides that touch internal dividers."""
+    left = (
+        count_near_white_edge_pixels(image, "left", max_pixels, threshold)
+        if trim_left
+        else 0
     )
-    crop_box = mask.getbbox()
+    top = (
+        count_near_white_edge_pixels(image, "top", max_pixels, threshold)
+        if trim_top
+        else 0
+    )
+    right = (
+        count_near_white_edge_pixels(image, "right", max_pixels, threshold)
+        if trim_right
+        else 0
+    )
+    bottom = (
+        count_near_white_edge_pixels(image, "bottom", max_pixels, threshold)
+        if trim_bottom
+        else 0
+    )
 
-    if crop_box is None:
+    width, height = image.size
+    if left + right >= width or top + bottom >= height:
         return image
 
-    return image.crop(crop_box)
+    if left == top == right == bottom == 0:
+        return image
+
+    return image.crop((left, top, width - right, height - bottom))
+
+
+def tile_boundaries(length: int, parts: int) -> list[tuple[int, int]]:
+    """Return integer tile boundaries with any remainder in the final part."""
+    if parts <= 0:
+        raise ValueError("Grid rows and columns must be positive.")
+    if length < parts:
+        raise ValueError("Image dimensions must be at least as large as the grid.")
+
+    base_size = length // parts
+    boundaries: list[tuple[int, int]] = []
+    for index in range(parts):
+        start = index * base_size
+        end = length if index == parts - 1 else start + base_size
+        boundaries.append((start, end))
+
+    return boundaries
 
 
 def save_image_tiles(
@@ -97,40 +190,36 @@ def save_image_tiles(
     base_name: str,
     rows: int,
     columns: int,
-    trim_white_borders: bool = False,
-) -> list[Path]:
-    """Split an image into equal tiles and save each tile as a numbered PNG."""
+    trim_dividers: bool = True,
+) -> list[SavedTile]:
+    """Split an image into tiles and save each tile as a numbered PNG."""
     image_width, image_height = image.size
 
-    if image_width % columns != 0 or image_height % rows != 0:
-        raise ValueError(
-            "Image dimensions must divide evenly by the selected grid."
-        )
-
-    tile_width = image_width // columns
-    tile_height = image_height // rows
+    column_boundaries = tile_boundaries(image_width, columns)
+    row_boundaries = tile_boundaries(image_height, rows)
     output_folder.mkdir(parents=True, exist_ok=True)
 
-    saved_paths: list[Path] = []
+    saved_tiles: list[SavedTile] = []
     tile_number = 1
-    for row in range(rows):
-        for column in range(columns):
+    for row, (upper, lower) in enumerate(row_boundaries):
+        for column, (left, right) in enumerate(column_boundaries):
             # Crop coordinates are based on the original image, not the preview.
-            left = column * tile_width
-            upper = row * tile_height
-            right = left + tile_width
-            lower = upper + tile_height
-
             tile = image.crop((left, upper, right, lower))
-            if trim_white_borders:
-                tile = trim_white_border(tile)
+            if trim_dividers:
+                tile = trim_divider_borders(
+                    tile,
+                    trim_left=column > 0,
+                    trim_top=row > 0,
+                    trim_right=column < columns - 1,
+                    trim_bottom=row < rows - 1,
+                )
 
             output_path = output_folder / f"{base_name}_{tile_number:02d}.png"
             tile.save(output_path, format="PNG")
-            saved_paths.append(output_path)
+            saved_tiles.append(SavedTile(output_path, tile.size))
             tile_number += 1
 
-    return saved_paths
+    return saved_tiles
 
 
 def find_supported_images(folder: Path) -> list[Path]:
@@ -147,30 +236,31 @@ def process_image_folder(
     output_folder: Path,
     rows: int,
     columns: int,
-    trim_white_borders: bool = False,
-) -> tuple[int, int, list[str]]:
+    trim_dividers: bool = True,
+) -> tuple[int, int, list[str], list[str]]:
     """Split every supported image in a folder and report successes/errors."""
     image_paths = find_supported_images(input_folder)
     processed_count = 0
     saved_count = 0
     errors: list[str] = []
+    tile_dimensions: list[str] = []
 
     for image_path in image_paths:
         try:
             with Image.open(image_path) as image:
                 image.load()
                 target_folder = output_folder / image_path.stem
-                saved_paths = save_image_tiles(
+                saved_tiles = save_image_tiles(
                     image,
                     target_folder,
                     image_path.stem,
                     rows,
                     columns,
-                    trim_white_borders,
+                    trim_dividers,
                 )
         except ValueError:
             errors.append(
-                f"{image_path.name}: dimensions do not divide evenly by {columns} x {rows}"
+                f"{image_path.name}: dimensions are smaller than {columns} x {rows}"
             )
             continue
         except OSError as exc:
@@ -178,9 +268,13 @@ def process_image_folder(
             continue
 
         processed_count += 1
-        saved_count += len(saved_paths)
+        saved_count += len(saved_tiles)
+        tile_dimensions.extend(
+            f"{image_path.stem}/{tile.path.name}: {tile.size[0]} x {tile.size[1]}"
+            for tile in saved_tiles
+        )
 
-    return processed_count, saved_count, errors
+    return processed_count, saved_count, errors, tile_dimensions
 
 
 class WallpaperGridSplitterApp:
@@ -198,7 +292,7 @@ class WallpaperGridSplitterApp:
         self.root.protocol("WM_DELETE_WINDOW", self._close)
 
         self.grid_choice = tk.StringVar(value=saved_grid)
-        self.trim_white_borders = tk.BooleanVar(value=False)
+        self.trim_divider_borders = tk.BooleanVar(value=True)
         self.status_text = tk.StringVar(value="Choose an image to begin.")
         self.image_path: Path | None = None
         self.input_folder: Path | None = None
@@ -278,8 +372,8 @@ class WallpaperGridSplitterApp:
 
         ttk.Checkbutton(
             controls,
-            text="Trim white borders",
-            variable=self.trim_white_borders,
+            text="Trim divider borders",
+            variable=self.trim_divider_borders,
         ).grid(row=2, column=0, sticky="w", pady=(0, 14))
 
         ttk.Button(controls, text="Browse Image", command=self._browse_image).grid(
@@ -498,19 +592,19 @@ class WallpaperGridSplitterApp:
         base_name = self.image_path.stem
 
         try:
-            saved_paths = save_image_tiles(
+            saved_tiles = save_image_tiles(
                 self.original_image,
                 self.output_folder,
                 base_name,
                 rows,
                 columns,
-                self.trim_white_borders.get(),
+                self.trim_divider_borders.get(),
             )
         except ValueError:
             messagebox.showerror(
                 "Image size mismatch",
                 (
-                    "The image dimensions must divide evenly by the selected grid.\n\n"
+                    "The image dimensions must be at least as large as the selected grid.\n\n"
                     f"Image: {image_width} x {image_height}\n"
                     f"Grid: {columns} columns x {rows} rows"
                 ),
@@ -520,11 +614,18 @@ class WallpaperGridSplitterApp:
             messagebox.showerror("Save error", f"Could not save the split images:\n{exc}")
             return
 
-        total_tiles = len(saved_paths)
+        total_tiles = len(saved_tiles)
+        dimensions = "\n".join(
+            f"{tile.path.name}: {tile.size[0]} x {tile.size[1]}"
+            for tile in saved_tiles
+        )
         self.status_text.set(f"Saved {total_tiles} PNG files to {self.output_folder}")
         messagebox.showinfo(
             "Split complete",
-            f"Saved {total_tiles} PNG files to:\n{self.output_folder}",
+            (
+                f"Saved {total_tiles} PNG files to:\n{self.output_folder}"
+                f"\n\nTile dimensions:\n{dimensions}"
+            ),
         )
 
     def _split_folder(self) -> None:
@@ -540,12 +641,17 @@ class WallpaperGridSplitterApp:
         rows, columns = GRID_OPTIONS[self.grid_choice.get()]
 
         try:
-            processed_count, saved_count, errors = process_image_folder(
+            (
+                processed_count,
+                saved_count,
+                errors,
+                tile_dimensions,
+            ) = process_image_folder(
                 self.input_folder,
                 self.output_folder,
                 rows,
                 columns,
-                self.trim_white_borders.get(),
+                self.trim_divider_borders.get(),
             )
         except OSError as exc:
             messagebox.showerror(
@@ -564,6 +670,8 @@ class WallpaperGridSplitterApp:
         summary = (
             f"Processed {processed_count} images and saved {saved_count} PNG files."
         )
+        if tile_dimensions:
+            summary += "\n\nTile dimensions:\n" + "\n".join(tile_dimensions)
         if errors:
             shown_errors = "\n".join(errors[:8])
             remaining = len(errors) - 8
