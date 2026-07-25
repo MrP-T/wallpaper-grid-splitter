@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Wallpaper Grid Splitter icon">
+  <rect width="256" height="256" rx="40" fill="#202124"/>
+  <rect x="36" y="36" width="78" height="78" rx="10" fill="#57d9ff"/>
+  <rect x="142" y="36" width="78" height="78" rx="10" fill="#ffdd57"/>
+  <rect x="36" y="142" width="78" height="78" rx="10" fill="#7ddc7a"/>
+  <rect x="142" y="142" width="78" height="78" rx="10" fill="#f36f6f"/>
+  <rect x="122" y="28" width="12" height="200" rx="6" fill="#f1f3f4"/>
+  <rect x="28" y="122" width="200" height="12" rx="6" fill="#f1f3f4"/>
+</svg>

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Wallpaper Grid Splitter
+Comment=Automatically detect and split wallpaper collage grids
+Exec=wallpaper-grid-splitter
+Icon=wallpaper-grid-splitter
+Categories=Graphics;Utility;
+Terminal=false

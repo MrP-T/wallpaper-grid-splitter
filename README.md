@@ -1,101 +1,382 @@
-# Wallpaper Grid Splitter
+# Wallpaper Grid Splitter – Automatic Wallpaper Collage Detector
 
-Wallpaper Grid Splitter is a Python 3 desktop application for splitting PNG and
-JPG wallpaper images into numbered PNG sections.
+Wallpaper Grid Splitter is a desktop application written in Python that
+automatically detects and splits wallpaper collage images into individual
+wallpaper panels.
+
+Unlike traditional image splitters, Wallpaper Grid Splitter analyses the image,
+detects the grid layout automatically, measures divider widths, and crops each
+wallpaper panel without requiring the user to manually specify the grid.
 
 ## Features
 
-- Drag and drop PNG, JPG, and JPEG images
-- Drag and drop a folder of collage images for batch processing
-- Browse button for selecting an image manually
-- Folder picker for selecting many collage images at once
-- Image preview with grid lines
-- Grid presets: 2 x 2, 3 x 2, 3 x 3, and 4 x 4
-- Automatic thin white divider-border trimming between collage panels
-- Output folder picker
-- Lossless PNG output files
-- Error messages for unsupported files, invalid images, missing output folders,
-  and images smaller than the selected grid
+| Feature | Status |
+| --- | --- |
+| Drag and drop image support | Supported |
+| Browse for image | Supported |
+| Live image preview | Supported |
+| Automatic grid detection | Supported |
+| Manual grid selection | Supported |
+| Automatic divider detection | Supported |
+| Automatic divider width measurement | Supported |
+| Automatic divider removal | Supported |
+| Pixel-accurate cropping | Supported |
+| Output folder selection | Supported |
+| PNG image export | Supported |
+| Detection confidence reporting | Supported |
+| Divider trimming | Supported |
+| Manual override when automatic detection is disabled | Supported |
 
-## Install
+## Supported Grid Layouts
 
-Create and activate a virtual environment if you want to keep dependencies local:
+| Layout | Panels |
+| --- | ---: |
+| 2x2 | 4 |
+| 2x3 | 6 |
+| 3x2 | 6 |
+| 3x3 | 9 |
+| 4x4 | 16 |
+
+## Detection Process
+
+Wallpaper Grid Splitter runs detection against the full-resolution source image
+before exporting any panels.
+
+1. Load image.
+2. Analyse the full-resolution image.
+3. Detect horizontal divider bands.
+4. Detect vertical divider bands.
+5. Determine grid dimensions.
+6. Measure divider thickness.
+7. Calculate crop boundaries.
+8. Remove divider lines.
+9. Export each wallpaper panel.
+
+## Illustrative Detection Output
+
+The following is an illustrative release-style summary. The current application
+shows saved file counts, output location, tile dimensions, detected grid text,
+and detection confidence/review messages in the GUI.
+
+```text
+Wallpaper Grid Splitter v2.0
+
+Grid detected : 4 × 4
+Images created : 16
+Divider width : 2 px
+Detection confidence : 98%
+Completed successfully
+```
+
+## Why This Project Is Different
+
+Most image splitters require the user to manually specify the number of rows and
+columns. Wallpaper Grid Splitter automatically analyses the image and determines
+the correct grid layout before splitting.
+
+The application detects divider bands rather than relying on a single centre
+line, so it can remove 1-pixel, 2-pixel, 3-pixel, and wider divider lines while
+preserving the outside edges of the original image.
+
+## Requirements
+
+| Requirement | Version |
+| --- | --- |
+| Python | 3.11+ |
+| Pillow | See `requirements.txt` |
+| Tkinter | Included with many Python distributions |
+| tkinterdnd2 | See `requirements.txt` |
+
+On some Linux distributions, Tkinter is packaged separately from Python and may
+need to be installed with the system package manager.
+
+## Installation
+
+Clone the repository:
 
 ```bash
-python3 -m venv .venv
+git clone https://github.com/<owner>/wallpaper-grid-splitter.git
+cd wallpaper-grid-splitter
+```
+
+Replace `<owner>` with the GitHub account or organization that publishes the
+repository.
+
+Create and activate a virtual environment:
+
+```bash
+python3.11 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install the required packages:
+On Windows PowerShell:
 
-```bash
-python3 -m pip install -r requirements.txt
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 ```
 
-Tkinter is included with many Python installations. On some Linux systems, it is
-packaged separately and may need to be installed through the system package
-manager.
-
-## Run
+Install dependencies:
 
 ```bash
-python3 main.py
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
 
-## Use
+## Standalone Desktop Builds
 
-1. Drag a PNG/JPG image onto the preview area, or click **Browse Image**.
-2. Choose a grid size from the dropdown.
-3. Leave **Trim divider borders** enabled to remove thin white lines between
-   collage panels, or disable it to keep exact equal-size crops.
+Wallpaper Grid Splitter can be packaged as standalone desktop software with
+PyInstaller. The generated application does not require Python to be installed
+on the end user's machine.
+
+Build outputs are written to `dist/`.
+
+### Build Requirements
+
+| Tool | Purpose |
+| --- | --- |
+| PyInstaller | Creates standalone desktop executables |
+| Pillow | Image loading, preview, and export |
+| Tkinter | Native desktop UI |
+| tkinterdnd2 | Drag-and-drop support |
+| Inno Setup | Optional Windows installer |
+| appimagetool | Optional Linux AppImage creation |
+
+Install build dependencies:
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -r requirements-build.txt
+```
+
+### Linux Executable
+
+Run the Linux build script:
+
+```bash
+./scripts/build_linux.sh
+```
+
+The script creates `.venv` if needed, installs `requirements-build.txt`, removes
+old `build/` and `dist/` output, and runs PyInstaller.
+
+To force a specific Python interpreter:
+
+```bash
+PYTHON_BIN=python3.11 ./scripts/build_linux.sh
+```
+
+The standalone executable is created at:
+
+```text
+dist/Wallpaper Grid Splitter
+```
+
+The script also prepares an AppImage staging directory at:
+
+```text
+dist/appimage/WallpaperGridSplitter.AppDir
+```
+
+If `appimagetool` is installed, create an AppImage with:
+
+```bash
+appimagetool dist/appimage/WallpaperGridSplitter.AppDir \
+  dist/WallpaperGridSplitter-2.0-x86_64.AppImage
+```
+
+### Windows Executable
+
+Run the Windows build script from PowerShell:
+
+```powershell
+.\scripts\build_windows.ps1
+```
+
+The standalone executable is created at:
+
+```text
+dist\Wallpaper Grid Splitter.exe
+```
+
+The PyInstaller configuration uses GUI mode, so no terminal window opens when
+the application starts.
+
+### Windows Installer
+
+The repository includes an Inno Setup script for installer preparation:
+
+```text
+packaging\inno\wallpaper-grid-splitter.iss
+```
+
+After creating the Windows executable, install Inno Setup and run:
+
+```powershell
+iscc packaging\inno\wallpaper-grid-splitter.iss
+```
+
+The installer output is written to:
+
+```text
+dist\installer\
+```
+
+### Packaging Notes
+
+- Application name: `Wallpaper Grid Splitter`
+- Version: `2.0`
+- PyInstaller spec: `WallpaperGridSplitter.spec`
+- Icon assets: `assets/`
+- Add `assets/icon.ico` before final Windows release builds.
+- Add `assets/icon.png` before final Linux release builds.
+- Keep `assets/icon.svg` as the source/scalable icon.
+- Drag-and-drop support is preserved by bundling the `tkinterdnd2` package data.
+- Pillow image plugins are collected through the PyInstaller spec.
+- If a platform icon file is missing, the build output warns instead of silently
+  pretending a release icon was used.
+- Development folders and temporary outputs such as `.venv`, `__pycache__`,
+  `.idea`, `exports`, `output`, and `tmp` are excluded from source control and
+  are not intentionally bundled.
+- Run final package builds on the target operating system before publishing
+  release binaries.
+
+## Quick Start
+
+Start the application:
+
+```bash
+python main.py
+```
+
+Basic workflow:
+
+1. Drag an image into the preview area, or click **Browse Image**.
+2. Enable **Detect grid automatically**.
+3. Review the detected grid and preview lines.
 4. Click **Choose Output Folder**.
 5. Click **Split Image**.
+6. Review the completion message and exported PNG files.
 
-## Batch Folder Processing
+Manual workflow:
 
-1. Click **Choose Image Folder**, or drag a folder onto the app.
-2. Choose the grid size that applies to the collage images in that folder.
-3. Leave **Trim divider borders** enabled if the collage images have thin white
-   divider lines between panels.
-4. Click **Choose Output Folder**.
-5. Click **Split Folder**.
+1. Disable **Detect grid automatically**.
+2. Select a grid preset, such as `3x3` or `4x4`.
+3. Choose an output folder.
+4. Split the image.
 
-The app processes PNG, JPG, and JPEG files directly inside the selected folder.
-Each source image gets its own output subfolder:
+When automatic detection confidence is low, the application shows the possible
+grid in the preview and asks for confirmation before exporting.
+
+## Usage Notes
+
+| Control | Purpose |
+| --- | --- |
+| **Browse Image** | Select a single collage image. |
+| **Detect grid automatically** | Analyse divider bands and infer the grid. |
+| **Grid size** | Manual fallback when automatic detection is disabled. |
+| **Trim divider borders** | Remove thin divider pixels during manual splits. |
+| **Choose Output Folder** | Select where exported PNG files are written. |
+| **Split Image** | Export the selected image into wallpaper panels. |
+| **Split Folder** | Process supported images in the selected folder. |
+
+## Output
+
+Wallpaper Grid Splitter exports numbered PNG files:
 
 ```text
 output/
-├── collage-one/
-│   ├── collage-one_01.png
-│   └── collage-one_02.png
-└── collage-two/
-    ├── collage-two_01.png
-    └── collage-two_02.png
+├── wallpaper_01.png
+├── wallpaper_02.png
+├── wallpaper_03.png
+└── wallpaper_04.png
 ```
 
-Images that cannot be opened or cannot be divided evenly by the selected grid
-are skipped and shown in the completion summary.
+Each output tile is cropped from the original image. The application does not
+stretch or resample wallpaper panels during splitting.
 
-The app saves files named like:
+## Screenshots
 
-```text
-wallpaper_01.png
-wallpaper_02.png
-wallpaper_03.png
-```
+### Main Window
 
-The image width and height do not need to divide evenly by the selected grid.
-The app calculates integer tile boundaries and puts any extra pixels into the
-final column and final row, so the untrimmed output tiles cover the full original
-image without cropping or stretching.
+> Screenshot placeholder: application window with an image loaded and automatic
+> grid detection enabled.
 
-When **Trim divider borders** is enabled, the app checks only the tile sides that
-touch internal grid boundaries and removes thin near-white divider pixels before
-saving. The original image is still split at full resolution, and outside edges
-of the overall image are preserved.
+### Detection Preview
 
-## Saved Settings
+> Screenshot placeholder: preview showing detected divider band edges.
 
-When the app closes, it remembers the selected rows, columns, and output folder
-in `settings.json`. The next time the app opens, those values are restored if
-the saved output folder still exists.
+### Export Result
+
+> Screenshot placeholder: successful split message showing grid, tile count,
+> divider width, and confidence.
+
+## Troubleshooting
+
+| Problem | Recommended Action |
+| --- | --- |
+| Drag and drop is unavailable | Install dependencies with `python -m pip install -r requirements.txt`. The app still supports **Browse Image** without drag and drop. |
+| Automatic detection reports low confidence | Review the preview lines. Confirm if they are correct, or disable automatic detection and choose the grid manually. |
+| Batch automatic detection skips an image | Open that image individually, review the detected lines, or use manual grid selection. Low-confidence batch detections are skipped to avoid silently exporting incorrect crops. |
+| Tkinter is missing on Linux | Install the distribution Tk package, often named `python3-tk` or similar. |
+| Windows build uses a default icon | Add `assets/icon.ico` before running the Windows build script. |
+| Linux AppImage staging uses the SVG icon | Add `assets/icon.png` before final Linux release packaging. |
+| Output files are not created | Confirm that an output folder is selected and writable. |
+
+## Frequently Asked Questions
+
+### Does the app require Python after packaging?
+
+No. PyInstaller builds are standalone desktop executables and do not require
+Python to be installed on the end user's machine.
+
+### Can I disable automatic detection?
+
+Yes. Disable **Detect grid automatically** and select a supported grid layout
+manually.
+
+### Does the app stretch or resize wallpaper panels?
+
+No. Exported panels are cropped from the original image. The splitter does not
+stretch or resample panels during export.
+
+### Why are low-confidence batch images skipped?
+
+Batch processing has no per-image confirmation step. Low-confidence automatic
+detections are skipped and included in the final review report so incorrect
+crops are not silently exported.
+
+### Where are settings stored?
+
+Settings are stored in the operating-system user configuration directory. Local
+`settings.json` files are ignored and should not be committed.
+
+## Future Roadmap
+
+- [x] Batch folder processing
+- [x] PyInstaller standalone executable configuration
+- [x] Linux build script
+- [x] AppImage staging preparation
+- [x] Windows build script
+- [x] Inno Setup installer preparation
+- [ ] Drag-to-adjust crop lines
+- [ ] Zoomable preview
+- [ ] Additional image formats
+- [ ] User preferences
+- [ ] Signed Windows release installer
+- [ ] Final Linux AppImage release artifact
+- [ ] macOS build
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full
+development guide.
+
+## License
+
+This project is released under the MIT License. See [LICENSE](LICENSE) for
+details.
+
+## Release Notes
+
+See [CHANGELOG.md](CHANGELOG.md) for Version 2.0 release notes.
