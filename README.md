@@ -78,6 +78,16 @@ The application detects divider bands rather than relying on a single centre
 line, so it can remove 1-pixel, 2-pixel, 3-pixel, and wider divider lines while
 preserving the outside edges of the original image.
 
+## Choosing a Processing Mode
+
+| Mode | When it is useful | Important behaviour |
+| --- | --- | --- |
+| Automatic single-image detection | A collage has visible divider bands and the grid layout is unknown | The preview provides an opportunity to review low-confidence detection before export. |
+| Manual grid selection | The grid is known, or automatic detection needs a fallback | Select the appropriate grid size and optional divider trimming. |
+| Batch folder splitting | Multiple source images need processing | Low-confidence automatic detections are skipped for review rather than silently exporting uncertain crops. |
+
+This distinction helps users decide when the convenience of automatic detection is suitable and when manual confirmation is preferable.
+
 ## Requirements
 
 | Requirement | Version |
@@ -95,12 +105,9 @@ need to be installed with the system package manager.
 Clone the repository:
 
 ```bash
-git clone https://github.com/<owner>/wallpaper-grid-splitter.git
+git clone https://github.com/PTrimbyDev/wallpaper-grid-splitter.git
 cd wallpaper-grid-splitter
 ```
-
-Replace `<owner>` with the GitHub account or organization that publishes the
-repository.
 
 Create and activate a virtual environment:
 
